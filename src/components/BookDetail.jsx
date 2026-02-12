@@ -3,8 +3,60 @@ import { useState } from 'react'
 const BookDetail = ({ book, isOpen, onClose, onUpdate, onDelete, onEdit }) => {
   const [rating, setRating] = useState(book?.rating || 0)
   const [isHovering, setIsHovering] = useState(0)
+  const notes = book?.notes || []
+  const [newNoteContent, setNewNoteContent] = useState('')
+  const [isAddingNote, setIsAddingNote] = useState(false)
+  const [editingNoteId, setEditingNoteId] = useState(null)
+  const [editingNoteContent, setEditingNoteContent] = useState('')
 
   if (!isOpen || !book) return null
+
+  const handleAddNote = () => {
+    const content = newNoteContent.trim()
+    if (!content) return
+    const newNote = {
+      id: Date.now().toString(),
+      content,
+      createdAt: new Date().toISOString()
+    }
+    onUpdate(book.id, { notes: [...notes, newNote] })
+    setNewNoteContent('')
+    setIsAddingNote(false)
+  }
+
+  const handleStartEditNote = (note) => {
+    setEditingNoteId(note.id)
+    setEditingNoteContent(note.content)
+  }
+
+  const handleSaveEditNote = () => {
+    if (editingNoteId == null) return
+    const content = editingNoteContent.trim()
+    if (!content) return
+    const newNotes = notes.map(n => n.id === editingNoteId ? { ...n, content } : n)
+    onUpdate(book.id, { notes: newNotes })
+    setEditingNoteId(null)
+    setEditingNoteContent('')
+  }
+
+  const handleCancelEditNote = () => {
+    setEditingNoteId(null)
+    setEditingNoteContent('')
+  }
+
+  const handleDeleteNote = (noteId) => {
+    if (!window.confirm('确定删除这条笔记？')) return
+    onUpdate(book.id, { notes: notes.filter(n => n.id !== noteId) })
+  }
+
+  const formatNoteDate = (iso) => {
+    try {
+      const d = new Date(iso)
+      return d.toLocaleDateString('zh-CN', { year: 'numeric', month: 'short', day: 'numeric' })
+    } catch {
+      return ''
+    }
+  }
 
   const handleRatingClick = (value) => {
     const newRating = rating === value ? 0 : value
@@ -180,6 +232,111 @@ const BookDetail = ({ book, isOpen, onClose, onUpdate, onDelete, onEdit }) => {
             ) : (
               <p className="text-sm text-gray-400 italic">暂无书评</p>
             )}
+          </div>
+
+          {/* 笔记 */}
+          <div className="mb-6">
+            <div className="flex items-center justify-between mb-3">
+              <label className="block text-sm font-medium text-gray-700">笔记</label>
+              {!isAddingNote && (
+                <button
+                  type="button"
+                  onClick={() => setIsAddingNote(true)}
+                  className="text-sm text-gray-600 hover:text-gray-900"
+                >
+                  + 添加笔记
+                </button>
+              )}
+            </div>
+            {isAddingNote && (
+              <div className="mb-4 p-3 bg-gray-50 rounded-lg border border-gray-200">
+                <textarea
+                  value={newNoteContent}
+                  onChange={(e) => setNewNoteContent(e.target.value)}
+                  placeholder="写下笔记..."
+                  rows={3}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-gray-900 text-sm resize-none"
+                />
+                <div className="flex gap-2 mt-2">
+                  <button
+                    type="button"
+                    onClick={handleAddNote}
+                    disabled={!newNoteContent.trim()}
+                    className="px-3 py-1.5 bg-gray-900 text-white rounded-lg text-sm disabled:opacity-50"
+                  >
+                    保存
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => { setIsAddingNote(false); setNewNoteContent('') }}
+                    className="px-3 py-1.5 border border-gray-300 rounded-lg text-sm text-gray-700"
+                  >
+                    取消
+                  </button>
+                </div>
+              </div>
+            )}
+            <div className="space-y-3">
+              {notes.length === 0 && !isAddingNote && (
+                <p className="text-sm text-gray-400 italic">暂无笔记，点击「添加笔记」开始记录</p>
+              )}
+              {notes.map((note) => (
+                <div
+                  key={note.id}
+                  className="p-3 bg-gray-50 rounded-lg border border-gray-200"
+                >
+                  {editingNoteId === note.id ? (
+                    <>
+                      <textarea
+                        value={editingNoteContent}
+                        onChange={(e) => setEditingNoteContent(e.target.value)}
+                        rows={3}
+                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-gray-900 text-sm resize-none mb-2"
+                      />
+                      <div className="flex gap-2">
+                        <button
+                          type="button"
+                          onClick={handleSaveEditNote}
+                          className="px-3 py-1.5 bg-gray-900 text-white rounded-lg text-sm"
+                        >
+                          保存
+                        </button>
+                        <button
+                          type="button"
+                          onClick={handleCancelEditNote}
+                          className="px-3 py-1.5 border border-gray-300 rounded-lg text-sm text-gray-700"
+                        >
+                          取消
+                        </button>
+                      </div>
+                    </>
+                  ) : (
+                    <>
+                      <p className="text-sm text-gray-700 whitespace-pre-line">{note.content}</p>
+                      <div className="flex items-center justify-between mt-2">
+                        <span className="text-xs text-gray-500">{formatNoteDate(note.createdAt)}</span>
+                        <div className="flex gap-2">
+                          <button
+                            type="button"
+                            onClick={() => handleStartEditNote(note)}
+                            className="text-xs text-gray-600 hover:text-gray-900"
+                          >
+                            编辑
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteNote(note.id)}
+                            className="text-xs text-red-600 hover:text-red-700"
+                          >
+                            删除
+                          </button>
+                        </div>
+                      </div>
+                    </>
+                  )}
+                </div>
+              ))}
+            </div>
           </div>
 
           {/* 编辑 / 删除 */}
