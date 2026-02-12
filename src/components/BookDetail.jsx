@@ -1,6 +1,6 @@
 import { useState } from 'react'
 
-const BookDetail = ({ book, isOpen, onClose, onUpdate, onDelete }) => {
+const BookDetail = ({ book, isOpen, onClose, onUpdate, onDelete, onEdit }) => {
   const [rating, setRating] = useState(book?.rating || 0)
   const [isHovering, setIsHovering] = useState(0)
 
@@ -182,8 +182,16 @@ const BookDetail = ({ book, isOpen, onClose, onUpdate, onDelete }) => {
             )}
           </div>
 
-          {/* 删除按钮 */}
-          <div className="pt-4 border-t border-gray-200">
+          {/* 编辑 / 删除 */}
+          <div className="pt-4 border-t border-gray-200 flex gap-3">
+            {onEdit && (
+              <button
+                onClick={() => { onEdit(book); onClose() }}
+                className="px-4 py-2 bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200 transition-colors text-sm font-medium"
+              >
+                编辑书籍
+              </button>
+            )}
             <button
               onClick={handleDelete}
               className="px-4 py-2 bg-red-50 text-red-600 rounded-lg hover:bg-red-100 transition-colors text-sm font-medium"

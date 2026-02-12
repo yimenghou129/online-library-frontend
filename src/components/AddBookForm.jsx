@@ -1,19 +1,43 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 
-const AddBookForm = ({ isOpen, onClose, onAdd }) => {
-  const [formData, setFormData] = useState({
-    title: '',
-    author: '',
-    cover: '',
-    status: 'want-to-read',
-    categories: '',
-    tags: '',
-    rating: null,
-    review: '',
-    finishedDate: ''
-  })
+export const getEmptyFormData = () => ({
+  title: '',
+  author: '',
+  cover: '',
+  status: 'want-to-read',
+  categories: '',
+  tags: '',
+  rating: null,
+  review: '',
+  finishedDate: ''
+})
 
+export const bookToFormData = (book) => ({
+  title: book.title || '',
+  author: book.author || '',
+  cover: book.cover || '',
+  status: book.status || 'want-to-read',
+  categories: Array.isArray(book.categories) ? book.categories.join(', ') : (book.categories || ''),
+  tags: Array.isArray(book.tags) ? book.tags.join(', ') : (book.tags || ''),
+  rating: book.rating ?? null,
+  review: book.review || '',
+  finishedDate: book.finishedDate || ''
+})
+
+const AddBookForm = ({ isOpen, onClose, onAdd, editingBook, onUpdate, initialFormData }) => {
+  const isEditMode = Boolean(editingBook)
+  // 由父组件传入的预填数据决定初始值，保证编辑时一定是书籍数据
+  const [formData, setFormData] = useState(() =>
+    initialFormData ? { ...initialFormData } : getEmptyFormData()
+  )
   const [errors, setErrors] = useState({})
+
+  useEffect(() => {
+    if (isOpen) {
+      setFormData(initialFormData ? { ...initialFormData } : getEmptyFormData())
+      setErrors({})
+    }
+  }, [isOpen, editingBook?.id])
 
   if (!isOpen) return null
 
@@ -48,9 +72,7 @@ const AddBookForm = ({ isOpen, onClose, onAdd }) => {
       ? formData.tags.split(',').map(t => t.trim()).filter(t => t)
       : []
 
-    // 创建新书籍对象
-    const newBook = {
-      id: Date.now().toString(), // 简单的ID生成
+    const payload = {
       title: formData.title.trim(),
       author: formData.author.trim() || null,
       cover: formData.cover.trim() || null,
@@ -62,36 +84,19 @@ const AddBookForm = ({ isOpen, onClose, onAdd }) => {
       finishedDate: formData.finishedDate || null
     }
 
-    onAdd(newBook)
+    if (isEditMode && editingBook && onUpdate) {
+      onUpdate(editingBook.id, payload)
+    } else {
+      onAdd({ ...payload, id: Date.now().toString() })
+    }
     
-    // 重置表单
-    setFormData({
-      title: '',
-      author: '',
-      cover: '',
-      status: 'want-to-read',
-      categories: '',
-      tags: '',
-      rating: null,
-      review: '',
-      finishedDate: ''
-    })
+    setFormData(getEmptyFormData())
     setErrors({})
     onClose()
   }
 
   const handleCancel = () => {
-    setFormData({
-      title: '',
-      author: '',
-      cover: '',
-      status: 'want-to-read',
-      categories: '',
-      tags: '',
-      rating: null,
-      review: '',
-      finishedDate: ''
-    })
+    setFormData(getEmptyFormData())
     setErrors({})
     onClose()
   }
@@ -109,7 +114,9 @@ const AddBookForm = ({ isOpen, onClose, onAdd }) => {
         <div className="p-6">
           {/* 头部 */}
           <div className="flex items-start justify-between mb-6">
-            <h2 className="text-2xl font-semibold text-gray-900">新增书籍</h2>
+            <h2 className="text-2xl font-semibold text-gray-900">
+              {isEditMode ? '编辑书籍' : '新增书籍'}
+            </h2>
             <button
               onClick={handleCancel}
               className="text-gray-400 hover:text-gray-600 transition-colors"
@@ -271,7 +278,7 @@ const AddBookForm = ({ isOpen, onClose, onAdd }) => {
                 type="submit"
                 className="px-6 py-2 bg-gray-900 text-white rounded-lg hover:bg-gray-800 transition-colors font-medium"
               >
-                添加书籍
+                {isEditMode ? '保存修改' : '添加书籍'}
               </button>
             </div>
           </form>

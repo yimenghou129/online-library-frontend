@@ -3,7 +3,7 @@ import Header from './components/Header'
 import Sidebar from './components/Sidebar'
 import BookGrid from './components/BookGrid'
 import BookDetail from './components/BookDetail'
-import AddBookForm from './components/AddBookForm'
+import AddBookForm, { getEmptyFormData, bookToFormData } from './components/AddBookForm'
 import { useBooks } from './hooks/useBooks'
 
 function App() {
@@ -14,7 +14,8 @@ function App() {
   const [selectedTag, setSelectedTag] = useState(null)
   const [selectedBook, setSelectedBook] = useState(null)
   const [isDetailOpen, setIsDetailOpen] = useState(false)
-  const [isAddFormOpen, setIsAddFormOpen] = useState(false)
+  // formOpenState: null (closed) | 'add' | { mode: 'edit', book }
+  const [formOpenState, setFormOpenState] = useState(null)
 
   // 过滤书籍
   const filteredBooks = useMemo(() => {
@@ -70,11 +71,25 @@ function App() {
   }
 
   const handleAddBook = () => {
-    setIsAddFormOpen(true)
+    setFormOpenState('add')
   }
 
   const handleAddBookSubmit = (newBook) => {
     addBook(newBook)
+  }
+
+  const handleEditBook = (book) => {
+    setIsDetailOpen(false)
+    setFormOpenState({ mode: 'edit', book })
+  }
+
+  const handleUpdateBookFromForm = (bookId, updates) => {
+    updateBook(bookId, updates)
+    setFormOpenState(null)
+  }
+
+  const handleCloseForm = () => {
+    setFormOpenState(null)
   }
 
   const handleDeleteBook = (bookId) => {
@@ -114,12 +129,23 @@ function App() {
         onClose={handleCloseDetail}
         onUpdate={handleUpdateBook}
         onDelete={handleDeleteBook}
+        onEdit={handleEditBook}
       />
 
       <AddBookForm
-        isOpen={isAddFormOpen}
-        onClose={() => setIsAddFormOpen(false)}
+        key={formOpenState === null ? 'closed' : formOpenState === 'add' ? 'add' : `edit-${formOpenState.book?.id}`}
+        isOpen={formOpenState !== null}
+        onClose={handleCloseForm}
         onAdd={handleAddBookSubmit}
+        editingBook={formOpenState?.mode === 'edit' ? formOpenState.book : null}
+        onUpdate={handleUpdateBookFromForm}
+        initialFormData={
+          formOpenState === null
+            ? null
+            : formOpenState === 'add'
+              ? getEmptyFormData()
+              : bookToFormData(formOpenState.book)
+        }
       />
     </div>
   )
