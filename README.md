@@ -92,9 +92,12 @@ npm run preview
 
 ## 数据存储
 
-数据存储在浏览器的 localStorage 中，键名为 `online-library-books`。
+- **Supabase（推荐）**：若配置了环境变量，书籍与笔记会保存到 Supabase。
+  1. 复制 `.env.example` 为 `.env`，填写 `VITE_SUPABASE_URL` 和 `VITE_SUPABASE_ANON_KEY`（在 Supabase 控制台 → Project Settings → API 中查看）。
+  2. 在 Supabase SQL Editor 中执行 `supabase/schema.sql` 创建 `books` 表。
+- **未配置时**：数据保存在浏览器 localStorage 中，键名为 `online-library-books`。
 
-首次加载时会使用内置的 mock 数据初始化。
+首次使用 Supabase 且表为空时，会自动插入内置的示例书籍。
 
 ## 浏览器支持
 

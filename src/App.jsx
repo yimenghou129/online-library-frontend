@@ -7,7 +7,7 @@ import AddBookForm, { getEmptyFormData, bookToFormData } from './components/AddB
 import { useBooks } from './hooks/useBooks'
 
 function App() {
-  const { books, updateBook, addBook, deleteBook } = useBooks()
+  const { books, loading, supabaseConnected, supabaseStatus, updateBook, addBook, deleteBook } = useBooks()
   const [searchQuery, setSearchQuery] = useState('')
   const [activeTab, setActiveTab] = useState('all')
   const [selectedCategory, setSelectedCategory] = useState(null)
@@ -96,14 +96,39 @@ function App() {
     deleteBook(bookId)
   }
 
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
+        <p className="text-gray-500">加载中...</p>
+      </div>
+    )
+  }
+
   return (
     <div className="min-h-screen bg-gray-50">
+      {!supabaseConnected && supabaseStatus?.message && (
+        <div className="bg-amber-50 border-b border-amber-200 px-4 py-2 text-sm text-amber-800">
+          <strong>Supabase 未连接：</strong>{' '}
+          {supabaseStatus.message}
+          <span className="ml-2 text-amber-600">（数据暂存于本地，刷新后仍会保留）</span>
+          <div className="mt-1 text-amber-700">
+            若 .env 已填好 anon key，请务必：在终端按 Ctrl+C 停掉 npm run dev，再重新执行 npm run dev，然后刷新本页。
+          </div>
+          {supabaseStatus?.debug && (
+            <div className="mt-1 font-mono text-xs text-amber-800 bg-amber-100/50 px-2 py-1 rounded">
+              {supabaseStatus.debug}
+            </div>
+          )}
+        </div>
+      )}
       <Header
         searchQuery={searchQuery}
         onSearchChange={setSearchQuery}
         activeTab={activeTab}
         onTabChange={setActiveTab}
         onAddBook={handleAddBook}
+        supabaseConnected={supabaseConnected}
+        supabaseStatus={supabaseStatus}
       />
       
       <div className="flex">
