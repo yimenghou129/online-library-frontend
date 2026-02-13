@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 
 export const getEmptyFormData = () => ({
   title: '',
@@ -24,26 +24,95 @@ export const bookToFormData = (book) => ({
   finishedDate: book.finishedDate || ''
 })
 
+const OPEN_LIBRARY_SEARCH = 'https://openlibrary.org/search.json'
+const DEBOUNCE_MS = 400
+const SEARCH_LIMIT = 8
+
 const AddBookForm = ({ isOpen, onClose, onAdd, editingBook, onUpdate, initialFormData }) => {
   const isEditMode = Boolean(editingBook)
-  // 由父组件传入的预填数据决定初始值，保证编辑时一定是书籍数据
   const [formData, setFormData] = useState(() =>
     initialFormData ? { ...initialFormData } : getEmptyFormData()
   )
   const [errors, setErrors] = useState({})
+  const [searchResults, setSearchResults] = useState([])
+  const [searchLoading, setSearchLoading] = useState(false)
+  const [dropdownVisible, setDropdownVisible] = useState(false)
+  const debounceRef = useRef(null)
+  const titleContainerRef = useRef(null)
 
   useEffect(() => {
     if (isOpen) {
       setFormData(initialFormData ? { ...initialFormData } : getEmptyFormData())
       setErrors({})
+      setSearchResults([])
+      setDropdownVisible(false)
     }
   }, [isOpen, editingBook?.id])
 
+  useEffect(() => {
+    const title = formData.title?.trim()
+    if (!title) {
+      setSearchResults([])
+      setDropdownVisible(false)
+      if (debounceRef.current) clearTimeout(debounceRef.current)
+      return
+    }
+    if (debounceRef.current) clearTimeout(debounceRef.current)
+    debounceRef.current = setTimeout(async () => {
+      setSearchLoading(true)
+      setSearchResults([])
+      try {
+        const res = await fetch(
+          `${OPEN_LIBRARY_SEARCH}?q=${encodeURIComponent(title)}&limit=${SEARCH_LIMIT}`
+        )
+        const data = await res.json()
+        const docs = data?.docs || []
+        const list = docs.map(d => ({
+          title: d.title || '',
+          author: Array.isArray(d.author_name) ? d.author_name[0] : (d.author_name || ''),
+          coverUrl: d.cover_i
+            ? `https://covers.openlibrary.org/b/id/${d.cover_i}-M.jpg`
+            : ''
+        }))
+        setSearchResults(list)
+        setDropdownVisible(list.length > 0)
+      } catch {
+        setSearchResults([])
+        setDropdownVisible(false)
+      } finally {
+        setSearchLoading(false)
+      }
+    }, DEBOUNCE_MS)
+    return () => {
+      if (debounceRef.current) clearTimeout(debounceRef.current)
+    }
+  }, [formData.title])
+
+  useEffect(() => {
+    const handleClickOutside = (e) => {
+      if (titleContainerRef.current && !titleContainerRef.current.contains(e.target)) {
+        setDropdownVisible(false)
+      }
+    }
+    document.addEventListener('mousedown', handleClickOutside)
+    return () => document.removeEventListener('mousedown', handleClickOutside)
+  }, [])
+
   if (!isOpen) return null
+
+  const selectBook = (item) => {
+    setFormData(prev => ({
+      ...prev,
+      title: item.title,
+      author: item.author,
+      cover: item.coverUrl
+    }))
+    setSearchResults([])
+    setDropdownVisible(false)
+  }
 
   const handleChange = (field, value) => {
     setFormData(prev => ({ ...prev, [field]: value }))
-    // 清除该字段的错误
     if (errors[field]) {
       setErrors(prev => ({ ...prev, [field]: '' }))
     }
@@ -128,8 +197,8 @@ const AddBookForm = ({ isOpen, onClose, onAdd, editingBook, onUpdate, initialFor
           </div>
 
           <form onSubmit={handleSubmit} className="space-y-6">
-            {/* 书名 */}
-            <div>
+            {/* 书名 + Open Library 下拉 */}
+            <div ref={titleContainerRef} className="relative">
               <label className="block text-sm font-medium text-gray-700 mb-2">
                 书名 <span className="text-red-500">*</span>
               </label>
@@ -137,14 +206,55 @@ const AddBookForm = ({ isOpen, onClose, onAdd, editingBook, onUpdate, initialFor
                 type="text"
                 value={formData.title}
                 onChange={(e) => handleChange('title', e.target.value)}
+                onFocus={() => searchResults.length > 0 && setDropdownVisible(true)}
                 className={`w-full px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-gray-900 ${
                   errors.title ? 'border-red-500' : 'border-gray-300'
                 }`}
-                placeholder="请输入书名"
+                placeholder="输入书名，将自动显示 Open Library 匹配结果供选择"
+                autoComplete="off"
               />
+              {searchLoading && (
+                <p className="mt-1 text-xs text-gray-500">正在搜索…</p>
+              )}
+              {dropdownVisible && searchResults.length > 0 && (
+                <ul
+                  className="absolute z-10 mt-1 w-full max-h-60 overflow-auto rounded-lg border border-gray-200 bg-white shadow-lg py-1"
+                  role="listbox"
+                >
+                  {searchResults.map((item, i) => (
+                    <li
+                      key={`${item.title}-${i}`}
+                      role="option"
+                      onClick={() => selectBook(item)}
+                      className="flex items-center gap-3 px-4 py-2 cursor-pointer hover:bg-gray-100 text-left"
+                    >
+                      {item.coverUrl ? (
+                        <img
+                          src={item.coverUrl}
+                          alt=""
+                          className="w-8 h-10 object-cover rounded flex-shrink-0"
+                        />
+                      ) : (
+                        <div className="w-8 h-10 bg-gray-200 rounded flex-shrink-0" />
+                      )}
+                      <div className="min-w-0 flex-1">
+                        <div className="text-sm font-medium text-gray-900 truncate">
+                          {item.title}
+                        </div>
+                        {item.author && (
+                          <div className="text-xs text-gray-500 truncate">{item.author}</div>
+                        )}
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              )}
               {errors.title && (
                 <p className="mt-1 text-sm text-red-500">{errors.title}</p>
               )}
+              <p className="mt-1 text-xs text-gray-500">
+                输入书名后会自动从 Open Library 拉取匹配结果，点击一项即可填入书名、作者与封面
+              </p>
             </div>
 
             {/* 作者 */}
